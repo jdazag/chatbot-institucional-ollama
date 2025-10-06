@@ -1,0 +1,7 @@
+flask
+requests
+whisper
+torch
+eventlet
+sounddevice
+scipy

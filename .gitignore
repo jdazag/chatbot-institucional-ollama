@@ -1,0 +1,16 @@
+# Entorno virtual
+venv/
+.env
+
+# Archivos temporales
+__pycache__/
+*.pyc
+*.log
+*.tmp
+
+# Archivos de audio temporales
+*.wav
+
+# Configuración local
+.DS_Store
+*.sqlite3

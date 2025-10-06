@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chatbot Institucional</title>
+  <style>
+    body { font-family: Arial; background: #f4f6f8; }
+    #chatbox { max-width: 800px; margin: 2rem auto; background: white; padding: 1rem; border-radius: 10px; }
+    .msg { margin: .5rem 0; }
+    .user { text-align: right; color: #0077cc; }
+    .bot { text-align: left; color: #333; }
+    #inputArea { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    #message { flex: 1; padding: .5rem; }
+    button { padding: .5rem 1rem; border: none; border-radius: 6px; cursor: pointer; }
+    #sendBtn { background: #0077cc; color: white; }
+    #micBtn { background: #e74c3c; color: white; }
+    #clearBtn { background: #ccc; }
+  </style>
+</head>
+<body>
+  <div id="chatbox">
+    <h2>💬 Chat Institucional</h2>
+    <div id="conversation"></div>
+
+    <div id="inputArea">
+      <input type="text" id="message" placeholder="Escribe tu pregunta..." />
+      <button id="sendBtn" onclick="sendMessage()">Enviar</button>
+      <button id="micBtn" onclick="toggleRecording()">🎙️</button>
+      <button id="clearBtn" onclick="clearChat()">🧹</button>
+    </div>
+  </div>
+
+  <script>
+    let mediaRecorder;
+    let audioChunks = [];
+    let recording = false;
+
+    async function sendMessage(textOverride = null) {
+      const msgInput = document.getElementById("message");
+      const conversation = document.getElementById("conversation");
+      const userMsg = textOverride || msgInput.value.trim();
+      if (!userMsg) return;
+
+      conversation.innerHTML += `<div class="msg user"><b>Tú:</b> ${userMsg}</div>`;
+      conversation.innerHTML += `<div class="msg bot"><b>Bot:</b> <span id="streaming"></span></div>`;
+      msgInput.value = "";
+
+      const response = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: userMsg })
+      });
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let botText = "";
+      const botSpan = document.getElementById("streaming");
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        botText += decoder.decode(value);
+        botSpan.textContent = botText;
+        conversation.scrollTop = conversation.scrollHeight;
+      }
+    }
+
+    async function toggleRecording() {
+      const micBtn = document.getElementById("micBtn");
+      if (!recording) {
+        // Iniciar grabación
+        audioChunks = [];
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+        mediaRecorder.onstop = sendAudio;
+        mediaRecorder.start();
+        micBtn.textContent = "🛑";
+        recording = true;
+      } else {
+        // Detener grabación
+        mediaRecorder.stop();
+        recording = false;
+        micBtn.textContent = "🎙️";
+      }
+    }
+
+    async function sendAudio() {
+      const blob = new Blob(audioChunks, { type: "audio/wav" });
+      const formData = new FormData();
+      formData.append("file", blob, "audio.wav");
+
+      const response = await fetch("/audio", { method: "POST", body: formData });
+      const data = await response.json();
+      if (data.text) sendMessage(data.text);
+    }
+
+    async function clearChat() {
+      await fetch("/clear", { method: "POST" });
+      document.getElementById("conversation").innerHTML = "";
+    }
+  </script>
+</body>
+</html>
